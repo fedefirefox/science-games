@@ -41,6 +41,19 @@ for(const c of [3,2,1]){
   buttons.chase.onclick();frame();scene.fly(.78);frame();
  }
 }
+// Ensure that extreme charge and size combinations cannot overrun the
+// particle buffer, and that parameter changes move between successive frames.
+let positions=[],record=context.arc;
+context.arc=(x,y,r)=>{record(x,y,r);if(positions.length<25)positions.push(x,y)};
+for(const c of [1,2,3]){
+ const [w,rows]=SCANS[c][2];
+ scene.fly(-1);buttons.follow.onclick();
+ for(const [sigma,k] of [[4,20000],[80,.001]]){
+  scene.update({c,w,e:.2,sigma,k,curve:M.curve(rows)});
+  positions=[];frame();const previous=positions;positions=[];frame();
+  assert.notDeepEqual(positions,previous);
+ }
+}
 context.globalCompositeOperation='lighter';frame();
 console.log('PASS',frames,'frames across all profiles, durations and cameras');
 

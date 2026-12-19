@@ -17,6 +17,26 @@ for(const [c,idx,e] of [[3,2,.25],[1,2,.125],[2,2,.25],[3,0,.5],[2,2,.3],[3,6,.0
  }else if(e===0)assert(b.ion<1e-9);
  else assert(Math.abs(b.ion-.012797717482719906)<1e-9);
  assert(b.frames.length>150 && b.frames.length===b.times.length && b.times[0]<0 && b.times.at(-1)>0);
- assert(b.frames.every((f,j)=>f.length===1282&&f.every(Number.isFinite)&&(!j||b.times[j]>b.times[j-1])));
- console.log('PASS',c,w,e,b.ion,b.frames.length);
+ assert(b.frames.every((f,j)=>f.length===4482&&f.every(Number.isFinite)&&(!j||b.times[j]>b.times[j-1])));
+ assert(b.loss.length===b.times.length && b.flux.length===b.times.length);
+ assert(b.loss.every((loss,j)=>loss>=0 && loss<=1 && (!j||loss>=b.loss[j-1]-1e-9)));
+ if(c===3 && e===.25){
+   const [L,R]=b.flux.at(-1);
+   assert(L/(L+R)>.9998 && R>0);
+   assert(Math.abs(L-.10347528824)<1e-6 && Math.abs(R-.000013028815)<1e-8);
+   assert(b.loss.at(-1)>1e-8 && b.absorbedNorm<1e-8);
+   const reversed=run({c,w,e:-e},()=>{});
+   assert(Math.abs(reversed.ion-b.ion)<1e-9);
+   b.flux.forEach(([l,r],j)=>{
+     const [rl,rr]=reversed.flux[j];
+     assert(Math.abs(l-rr)+Math.abs(r-rl)<1e-9);
+   });
+ }
+ if(c===3 && e===0)assert(b.flux.every(([l,r])=>Math.abs(l)+Math.abs(r)<1e-12));
+ console.log('PASS',c,w,e,b.ion,b.frames.length,'loss',b.loss.at(-1));
 }
+
+const weak=run({c:3,w:50,e:.0444},()=>{});
+const [l,r]=weak.flux.at(-1);
+assert(Math.abs(l/(l+r)-.706281)<.0001);
+console.log('PASS weak pulse',weak.ion,l/(l+r));

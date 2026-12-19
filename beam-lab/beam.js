@@ -8,7 +8,7 @@ function beamScene(canvas){
  const tau=2*Math.PI,cos=Math.cos,sin=Math.sin,clamp=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
  const gaussian=()=>Math.sqrt(-2*Math.log(1-rand()))*cos(tau*rand());
  const smooth=x=>clamp(x)**2*(3-2*clamp(x));
- const dots=Array.from({length:6800},()=>[gaussian(),gaussian(),gaussian(),rand(),rand(),rand()]);
+ const dots=Array.from({length:8040},()=>[gaussian(),gaussian(),gaussian(),rand(),rand(),rand()]);
  const vapour=Array.from({length:1200},()=>[gaussian()*2.7,gaussian()*3.6,gaussian()*.8,rand(),rand()]);
  const dust=Array.from({length:620},()=>[rand()*tau,3.5+rand()*6,rand()*55,rand()]);
  const pal=[[106,67,255],[39,110,255],[20,223,255],[255,174,59],[255,50,92]];
@@ -16,8 +16,8 @@ function beamScene(canvas){
   let f=clamp(v)*3.99999,j=f|0;
   return 'rgba('+pal[j].map((n,k)=>Math.round(n+(pal[j+1][k]-n)*(f-j))).join(',')+','+a+')';
  };
- let W=0,H=0,scale=1,yaw=.53,pitch=.19,zoom=1,drag=null,t=0,prev=0,model,flight=-1,paused=matchMedia('(prefers-reduced-motion:reduce)').matches,dirty=true;
- let hue=.34,sz=.43,long=1.32,travel=0,view='follow',density=.34,desiredR=.43,desiredZ=1.32;
+ let W=0,H=0,scale=1,yaw=.53,pitch=.19,zoom=1,drag=null,t=0,prev=0,model,flight=-1,paused=false,dirty=true;
+ let mix=0,spike=1,boost=0,signature,hue=.34,sz=.43,long=1.32,travel=0,view='follow',density=.34,desiredR=.43,desiredZ=1.32;
  let ca,sa,ce,se,dist,F,shift;
  function project(x,y,z){
   const f=z*ca-x*sa,d=dist+ce*f+se*y;
@@ -136,41 +136,48 @@ function beamScene(canvas){
  }
  function bunch(){
   const p=project(0,0,shift),c=project(0,0,shift+1),angle=Math.atan2(c[1]-p[1],c[0]-p[0]);
-  const f=p[2],ry=Math.max(4,sz*f),rx=Math.sqrt(ry**2+(Math.hypot(sa,ca*se)*long*f)**2);
-  // Integrate the two current components using the same public charge
-  // function as the controls. The 30% pedestal weight is a peak fraction.
-  const fraction=model.c===2 ? M.charge(M.weights(2),1,M.long)/M.charge(1,2,model.w) : 0;
-  ctx.globalCompositeOperation='lighter';
-  haze(p[0],p[1],rx*4.7,ry*5,color(hue,.36),angle);
-  haze(p[0],p[1],rx*3,ry*2.65,color(hue,.44),angle);
-  haze(p[0],p[1],rx*1.85,ry*1.25,color(hue,.45),angle);
-  const cnt=Math.round((W<520?2700:4800)*( .73+density*.58));
-  const ink=[color(hue,.39),color(hue,.63),color(hue,.88),'#e9f9ffd9'];
-  const spin=.10*t,cs=cos(spin),sn=sin(spin);
-  ctx.lineCap='round';
-  for(let j=0;j<cnt;j++){
-   const [a,b,l,k,u,v]=dots[j];
-   const x=sz*(a*cs-b*sn),y=sz*(b*cs+a*sn);
-   // Importance-sample the narrow spike for visibility in the mixed profile.
-   const tail=model.c===2&&u<.60*fraction;
-   const z=shift+(tail?3.7:long)*l;
-   const p=project(x,y,z);
-   if(p[3]<1||p[0]<-3||p[0]>W+4||p[1]<-3||p[1]>H+4)continue;
-   const r=clamp((.46+v*v*1.05)*Math.sqrt(p[2]/85),.52,2.9);
-   const idx=tail?0:Math.min(3,Math.floor(k*3.38));
-   if(k<.31){
-    const b=project(x,y,z-(.045+v**6*.82)*(flight>=0?1.7:1));
-    line(p,b,ink[idx],r*.77);
-   }else{
-    ctx.fillStyle=ink[idx];ctx.beginPath();ctx.arc(p[0],p[1],r,0,tau);ctx.fill();
-    if(k>.976)haze(p[0],p[1],r*5,r*5,color(hue,.32))
+  const f=p[2],ry=Math.max(3,sz*f),axis=Math.hypot(sa,ca*se);
+  const spin=.26*t,cs=cos(spin),sn=sin(spin);
+  ctx.globalCompositeOperation='lighter';ctx.lineCap='round';
+  // Both populations share the same centre and transverse sigma. The 3D
+  // view stretches the short component and oversamples it for visibility.
+  function layer(narrow,length,opacity,tint){
+   if(opacity<.003)return;
+   const rx=Math.max(2,f*Math.hypot(axis*length,ca*ce*sz));
+   const light=(narrow?.78:.50)*opacity*(.70+.48*hue);
+   haze(p[0],p[1],rx*3.8,ry*4.7,color(tint,.43*light),angle);
+   haze(p[0],p[1],rx*2.5,ry*2.4,color(tint,.68*light),angle);
+   haze(p[0],p[1],rx*1.84,ry*1.22,color(tint,.52*light),angle);
+   if(narrow)haze(p[0],p[1],rx*1.12,ry*1.45,'rgba(208,249,255,'+.45*light+')',angle);
+   const base=narrow?1950:4200,amt=Math.round(base*(W<520?.56:1)*(.68+.59*hue));
+   const ink=[color(tint,.27),color(tint,.52),color(tint,.81),'#ddf9ffbd'];
+   ctx.globalAlpha=opacity;
+   for(let j=0;j<amt;j++){
+    const [a,b,l,k,u,v]=dots[narrow?5450+j:j];
+    // A small coherent circulation keeps each Gaussian stationary on average.
+    const z=shift+length*l,x=sz*(a*cs-b*sn),y=sz*(b*cs+a*sn);
+    const q=project(x,y,z);
+    if(q[3]<1||q[0]<-4||q[0]>W+4||q[1]<-4||q[1]>H+4)continue;
+    const r=clamp((.42+v*v*1.05)*Math.sqrt(q[2]/76),.48,2.7);
+    const idx=Math.min(3,Math.floor(k*(narrow?3.38:3.20)));
+    if(u<.32){
+     const trail=(.035+v**4*(narrow?.25:.74))*(1+.5*boost+(flight>=0?.75:0));
+     line(q,project(x,y,z-trail),ink[idx],r*.84);
+    }else{
+     ctx.fillStyle=ink[idx];ctx.beginPath();ctx.arc(q[0],q[1],r,0,tau);ctx.fill();
+     if(k>.982)haze(q[0],q[1],r*5,r*5,color(tint,.34));
+    }
    }
+   ctx.globalAlpha=1;
   }
-  for(let j=0;j<135;j++){
+  layer(false,model.c===1?long:4.35,mix,clamp(hue-.28*spike));
+  layer(true,model.c===1?.25:long,spike,hue);
+  // Short streaks ride past the bunch. They grow during compression.
+  for(let j=0;j<97;j++){
    const [a,b,l,k,u,v]=dots[j];
-   const z=shift-((t*(3+v*2)+k*7)%7)-.45;
-   const p=project(a*sz,b*sz,z),b1=project(a*sz,b*sz,z-.6-u*1.7);
-   if(p[3]>1.8)line(p,b1,color(hue,.05+.23*u),v*1.6+.2);
+   const z=shift-((t*(3+v*2)+k*8)%8)-.24;
+   const q=project(a*sz*1.22,b*sz*1.22,z),tail=project(a*sz*1.22,b*sz*1.22,z-(.18+u*.96)*(1+boost));
+   if(q[3]>1.8)line(q,tail,color(hue,(.03+.19*u)*(.52+mix*.52+boost)),v*1.48+.22);
   }
   ctx.globalCompositeOperation='source-over';ctx.lineCap='butt';
  }
@@ -180,7 +187,10 @@ function beamScene(canvas){
   if(!dirty&&(paused&&flight<0||now-prev<1000/42))return;
   const dt=Math.min(.08,(now-prev)/1000);prev=now;
   if(!paused||flight>=0)t+=dt;
-  let f=paused?1:1-Math.exp(-dt*8);
+  const f=paused?1:1-Math.exp(-dt*5.6);
+  mix+=((model.c===1?1:model.c===2?.68:0)-mix)*f;
+  spike+=((model.c===1?0:1)-spike)*f;
+  boost=paused?0:boost*Math.exp(-dt*3.8);
   hue+=(density-hue)*f;long+=(desiredZ-long)*f;sz+=(desiredR-sz)*f;
   const run=flight>=0,turn=run?smooth(flight*3):0,side=run?smooth((flight-.47)*3.1):0;
   let y=yaw*(1-turn)+turn*(.06+side*.99),p=pitch*(1-turn)+turn*(.02+side*.21);
@@ -188,7 +198,7 @@ function beamScene(canvas){
   ca=cos(y);sa=sin(y);ce=cos(p);se=sin(p);
   dist=(9.5/zoom)*(1-turn)+turn*(6.9+side*3.5);
   F=Math.min(W*.88,H*1.99);shift=run?Math.max(0,(flight-.8)*33):0;
-  if(!run&&!paused)travel+=dt*4.8;
+  if(!run&&!paused)travel+=dt*(5.4+boost*9);
   if(run)travel=flight<.56?flight*71:.56*71+(flight-.56)*14;
   // Starting the opaque background in additive mode accumulates previous
   // frames. Keep lighting effects local even if a draw is interrupted.
@@ -206,7 +216,7 @@ function beamScene(canvas){
  }
  new ResizeObserver(resize).observe(canvas);resize();
  function camera(v){
-  view=v;zoom=1;yaw=v==='chase'?0:.53;pitch=v==='chase'?0:.19;dirty=true;
+  view=v;zoom=1;yaw=v==='chase'?0:1.10;pitch=v==='chase'?0:.26;dirty=true;
   for(const id of ['follow','chase'])pressed($(id),view===id);
  }
  function adjust(y,p,z){
@@ -224,11 +234,13 @@ function beamScene(canvas){
  $('freeze').onclick=()=>{paused=!paused;sync();dirty=true};
  camera(view);sync();requestAnimationFrame(render);
  return {update(s){
+    const key=[s.c,s.w,s.sigma,s.k,s.u].join('/');
+    if(key!==signature){boost=signature?1:0;signature=key}
     model=s;
     const den=s.k*1e3/(299792458*2*Math.PI*(s.sigma*1e-6)**2*1.602176634e-19)*1e-6;
     density=clamp(.5+.54*Math.log10(den/1.113e18));
-    desiredZ=s.c===1?3.5*(s.w/M.long)**.64:1.78*(s.w/100)**.67;
-    desiredR=.40*(s.sigma/14.14)**.58;
+    desiredZ=s.c===1?4.35*(s.w/M.long)**.64:.205*(s.w/100)**.90;
+    desiredR=.51*(s.sigma/14.14)**.58;
     $('spectrum').style.setProperty('--d',100*density+'%');set('density',sci(den,3)+' cm⁻³');dirty=true;
    },fly(f){flight=f;dirty=true},home:()=>camera('follow')};
 }

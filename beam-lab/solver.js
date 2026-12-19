@@ -9,7 +9,7 @@ const spectrum={"2049":[0.6962380766304063,[-0.9037243770000132,-0.3201399019567
  for(const boundary of [.125,.25,.5,1]){
   if(Math.abs(e-boundary)<16*Number.EPSILON*boundary)e=boundary;
  }
-const unit=24.188843265864, n=c===3?(e>=.5?6149:2049):(e>(c===1?.125:.25)?8193:2049);
+const unit=24.188843265864, n=c===3?(Math.abs(e)>=.5?6149:2049):(Math.abs(e)>(c===1?.125:.25)?8193:2049);
 const [soft,energies]=spectrum[n], dx=560/(n+1), hop=-.5/(dx*dx);
 const array=()=>new Float64Array(n);
 const x=array(),h=array(),cap=array(),r=array(),i=array(),ar=array(),ai=array(),vr=array(),vi=array();
@@ -37,7 +37,14 @@ function state(k){
  return v;
 }
 r.set(state(0));
+// The grid amplitudes already include sqrt(dx). Sum the signed CN midpoint
+// current on the two links closest to x = +/-30, well inside the absorber.
+const mid=n>>1, out=Math.round(30/dx+.5), left=mid-out, right=mid+out;
+const detector=(out-.5)*dx,flux=[];
+let minus=0,plus=0;
 function step(dt,f){
+ const lr=r[left],li=i[left],lr1=r[left+1],li1=i[left+1];
+ const rr=r[right],ri=i[right],rr1=r[right-1],ri1=i[right-1];
  // Thomas solve for the complex midpoint. Off-diagonal is -i*b.
  const t=.5*dt,b=-hop*t,b2=b*b;
  let u=0,v=0,p=0,q=0;
@@ -53,6 +60,9 @@ function step(dt,f){
    q=vi[j]+b*(ar[j]*p-ai[j]*q);p=next;
    r[j]=2*p-r[j]; i[j]=2*q-i[j];
  }
+ const scale=dt/(4*dx*dx);
+ minus+=scale*((lr1+r[left+1])*(li+i[left])-(li1+i[left+1])*(lr+r[left]));
+ plus+=scale*((rr1+r[right-1])*(ri+i[right])-(ri1+i[right-1])*(rr+r[right]));
 }
 const L=(c===1?w:8331.309778092246)/Math.sqrt(8*Math.log(2)),S=w/Math.sqrt(8*Math.log(2));
 const weight=c===1?1:c===2?.3:0;
@@ -61,8 +71,8 @@ const refine=n===6149?2:1;
 const spans=c===1?[[-8*L,8*L,.04]]:c===2?[[-8*L,-8*S,.04],[-8*S,8*S,.004],[8*S,8*L,.04]]:[[-8*S,8*S,.004]];
 // Charge and current are independent of the movie sampling. After a short spike,
 // keep evolving in the field-free Hamiltonian so the escaping packet is visible.
-const count=641,frames=[],times=[],rad=80,scale=1/Math.sqrt(dx);
-let bound,ion,closure,absorbedNorm,win=c===3?-Math.min(8*S,2*w):-4*L;
+const count=2241,frames=[],times=[],loss=[],rad=280,scale=1/Math.sqrt(dx);
+let bound,ion,absorbedNorm,win=c===3?-Math.min(8*S,2*w):-4*L;
 const end=c===3?Math.max(2400,8*S):4*L;
 const snaps=[];
 for(let t=win;t<end;t+=c===3?(t<2*w?3:8):c===2&&Math.abs(t)<4*S?4:42)snaps.push(t);
@@ -70,13 +80,23 @@ snaps.push(end);
 let shot=0;
 function snap(time){
  const frame=new Float32Array(2*count);
- for(let j=0;j<count;j++){
-   const z=(j/(count-1)-.5)*2*rad;
-   const ix=(z+280)/dx-1,p=Math.floor(ix),f=ix-p;
-   frame[2*j]=(r[p]*(1-f)+r[p+1]*f)*scale;
-   frame[2*j+1]=(i[p]*(1-f)+i[p+1]*f)*scale;
+ // Accumulate on the propagation grid, independently of the display mesh.
+ let norm=0,inside=0;
+ for(let j=0;j<n;j++){
+   const prob=r[j]*r[j]+i[j]*i[j];
+   norm+=prob;
+   if(j>left && j<right)inside+=prob;
  }
- frames.push(frame);times.push(time);
+ if(Math.abs(1-inside-minus-plus)>2e-8)throw Error('Flux balance failed');
+ loss.push(Math.max(0,1-norm));
+ // Exact zero boundary amplitudes and linear sampling every 0.25 a.u.
+ for(let j=1;j<count-1;j++){
+   const z=j*.25-rad;
+   const ix=(z+280)/dx-1,p=Math.floor(ix),f=ix-p;
+   frame[2*j]=((r[p]??0)*(1-f)+(r[p+1]??0)*f)*scale;
+   frame[2*j+1]=((i[p]??0)*(1-f)+(i[p+1]??0)*f)*scale;
+ }
+ frames.push(frame);times.push(time);flux.push([minus,plus]);
 }
 function project(){
  bound=energies.map((en,k)=>{
@@ -107,7 +127,7 @@ for(let k=0;k<spans.length;k++){
  }
  if(k===initial-1)project();
 }
-return {frames,times,rad,n,bound,ion,absorbedNorm,energies,projectionTime:spans[initial-1][1]};
+return {frames,times,rad,n,bound,ion,absorbedNorm,energies,projectionTime:spans[initial-1][1],detector,flux,loss};
 }
 if(typeof module==='object'&&module.exports) module.exports=propagate;
 

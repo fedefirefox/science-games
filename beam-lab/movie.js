@@ -56,7 +56,7 @@ function fieldMap(){
 }
 function movies(){
  const canvas=$('wave'),wrap=canvas.closest('.viewer');
- let sim,shot,map,idx=0,running=false,speed=1,range=80,log=true,real=false,clock=0,raf=0;
+ let sim,shot,map,idx=0,running=false,speed=1,range=80,loop=true,linearMap=false,mapPeak=1,log=true,real=false,clock=0,raf=0;
  function build(){
   const frames=sim.frames,n=frames[0].length/2;
   // Uniform physical time in the position–time image, including mixed pulses.
@@ -66,9 +66,19 @@ function movies(){
     while(k<frames.length-1&&sim.times[k+1]<=t)k++;
     lut.push(k)
   }
-  map=raster(641,801,(x,y)=>{
+  // For the linear map, keep a single scale for both sides and all times.
+  // Clip the bound core so the much fainter outgoing density is legible.
+  mapPeak=1e-12;
+  if(linearMap)for(const a of frames){
+   for(let j=0;j<n;j++){
+    const x=Math.abs((2*j/(n-1)-1)*sim.rad);
+    if(x>=Math.min(20,range/2)&&x<=range)mapPeak=Math.max(mapPeak,a[2*j]**2+a[2*j+1]**2);
+   }
+  }
+  map=raster(range===280?2241:641,801,(x,y)=>{
    const a=frames[lut[Math.round(y*800)]],j=2*Math.round((.5+(x-.5)*range/sim.rad)*(n-1));
-   return (Math.log10(1e-14+a[j]**2+a[j+1]**2)+8)/8;
+   const rho=a[j]**2+a[j+1]**2;
+   return linearMap?rho/mapPeak:(Math.log10(1e-14+rho)+8)/8;
   })
  }
  function paint(){
@@ -80,6 +90,7 @@ function movies(){
   const yy=y=>B-(y-lo)*(B-T)/(hi-lo);
   const field=time>sim.projectionTime?0:shot.e*M.au*M.waveform(time,shot.c,shot.w);
   text('E(t)  '+fmt(field,3)+' GV/m',L,15,'left','#d6e6ff');
+  if(range===280&&w>485)text('CAP  W(x) = 0–2 a.u.',(L+R)/2,15,'center','#ffcb87');
   if(real){text('Re ψ',R-50,15,'right','#59e8ff');text('Im ψ',R,15,'right','#ffb26e')}
   else text('Probability density',R,15,'right','#5de0fb');
   for(let i=0;i<=4;i++){
@@ -88,18 +99,42 @@ function movies(){
   }
   vertical(real?'ψ (a.u.)':'|ψ|² (a.u.)',12,(B+T)/2);
   g.drawImage(map,L,U,W,H);
-  for(let j=0;j<=4;j++){
-   const x=L+W*j/4;line(x,T,x,B);line(x,U,x,D,'#9cc4ea27');
-   text(range*(j/2-1),x,D+16)
+  const X=x=>L+W*(.5+x/(2*range));
+  const ticks=range===280?[-280,-200,0,200,280]:[-range,-range/2,0,range/2,range];
+  for(const v of ticks){
+   const x=X(v);line(x,T,x,B);line(x,U,x,D,'#9cc4ea27');
+   text(v,x,D+16,range===280&&w<360&&Math.abs(v)===280?(v<0?'right':'left'):'center')
+  }
+  if(range===280){
+   for(const side of [-1,1]){
+    const x=X(side*200),edge=X(side*280),mid=(x+edge)/2;
+    g.fillStyle='#ffae491a';g.fillRect(x,T,edge-x,B-T);g.fillRect(x,U,edge-x,H);
+    g.setLineDash([4,4]);line(x,T,x,B,'#ffc77fa6');line(x,U,x,D,'#ffc77fa6');g.setLineDash([]);
+    // The amber curve is W(x) / 2 a.u. on an independent linear scale.
+    g.beginPath();
+    for(let j=0;j<=48;j++){
+     const u=j/48;g.lineTo(x+(edge-x)*u,B-u**4*(B-T));
+    }
+    g.strokeStyle='#ffbf6c';g.lineWidth=1.3;g.stroke();g.lineWidth=1;
+    text('CAP',mid,T+16,'center','#ffcb87');
+   }
+  }
+  if(range===80){
+   g.setLineDash([3,4]);
+   for(const sign of [-1,1]){
+    const x=X(sign*sim.detector);
+    line(x,U,x,D,sign<0?'#7cdeff7d':'#c7a5ff7d');
+   }
+   g.setLineDash([]);
   }
   text('Position x (a.u.)',(L+R)/2,h-3);
-  text('Position–time map',L,U-12,'left','#d6e6ff');
-  text('log₁₀ |ψ|²',R,U-12,'right');
-  if(w>380){
+  text(linearMap?'Linear |ψ|² · clipped core':'Position–time map',L,U-12,'left','#d6e6ff');
+  text(linearMap?'max '+mapPeak.toExponential(1):'log₁₀ |ψ|²',R,U-12,'right');
+  if(w>420){
    const gradient=g.createLinearGradient(R-156,0,R-94,0);
    colors.forEach((rgb,i)=>gradient.addColorStop(i/4,'rgb('+rgb.join(',')+')'));
    g.fillStyle=gradient;g.fillRect(R-156,U-20,62,7);
-   text('−8',R-161,U-12,'right');text('0',R-90,U-12,'left')
+   text(linearMap?'0':'−8',R-161,U-12,'right');if(!linearMap)text('0',R-90,U-12,'left')
   }
   vertical('Time (fs)',12,(U+D)/2);
   for(let i=0;i<=4;i++){const u=i/4,y=U+H*u;text(fmt((t0+(t1-t0)*u)/1000,2),L-6,y+4,'right')}
@@ -120,6 +155,11 @@ function movies(){
    if(!real){g.lineTo(R,B);g.lineTo(L,B);g.closePath();let grad=g.createLinearGradient(0,T,0,B);grad.addColorStop(0,'#3dd6ff70');grad.addColorStop(1,'#47ddff05');g.fillStyle=grad;g.fill()}
   }
   g.restore();
+  const [minus,plus]=sim.flux[idx],total=minus+plus;
+  const share=v=>v/total<.00005?'&lt;0.005%':v/total>.99995?'&gt;99.995%':(100*v/total).toFixed(2)+'%';
+  set('sides',total<1e-9?'Awaiting outflow':Math.min(minus,plus)<-1e-12?'Net inward flow on one side':
+   '<strong>← −x '+share(minus)+'</strong><strong>'+share(plus)+' +x →</strong>');
+  set('capLoss',sim.loss[idx]<1e-9?'≈ 0%':pct(sim.loss[idx]));
   set('stamp',(time/1000).toFixed(3)+' fs');slider('seek',idx,0,sim.frames.length-1);
   $('seek').setAttribute('aria-valuetext',$('stamp').textContent);
   canvas.pick=ev=>{const r=canvas.getBoundingClientRect();if(ev.clientY<r.top+U-6)return;const u=clamp((ev.clientY-r.top-U)/H,0,1);seekTime(t0+(t1-t0)*u)};
@@ -135,8 +175,8 @@ function movies(){
     const steps=Math.floor((t-clock)*.001*speed*sim.frames.length/11);
     if(steps>0){
      clock+=steps*11000/(speed*sim.frames.length);
-     idx=Math.min(sim.frames.length-1,idx+steps);paint();
-     if(idx===sim.frames.length-1){stop();return}
+     idx=idx===sim.frames.length-1?0:Math.min(sim.frames.length-1,idx+steps);paint();
+     if(idx===sim.frames.length-1){if(!loop){stop();return}clock=t+1350}
     }
     raf=requestAnimationFrame(tick);
    }
@@ -146,8 +186,27 @@ function movies(){
  $('play').onclick=()=>running?stop():start();
  $('rewind').onclick=()=>{idx=0;start()};
  $('speed').onclick=()=>{speed=({1:2,2:.25,.25:.5,.5:1})[speed];set('speed',speed+'×');clock=performance.now()};
+ $('loop').onclick=()=>{loop=!loop;pressed($('loop'),loop);if(!loop&&idx===sim.frames.length-1)stop()};
+ $('linearMap').onclick=()=>{linearMap=!linearMap;set('linearMap',linearMap?'Log map':'Linear map');build();paint()};
+ $('fluxHelp').onclick=()=>{
+  stop();
+  const [l,r]=sim.flux[idx];
+  show('Direction and absorption',
+   '<p>At '+$('stamp').textContent+', the signed outward flux integrated from the start of propagation is '+l.toExponential(4)+' at −'+sim.detector.toFixed(2)+' a.u. and '+r.toExponential(4)+' at +'+sim.detector.toFixed(2)+' a.u.</p>'+
+   '<p>The two shares use the sum of these currents integrated over time. They include any bound tails crossing the surfaces and can change as density returns. They do not measure asymptotic photoelectron yields.</p>'+
+   '<p>The electron feels a force −E(t). A one-sign field biases the direction of escape. Weak emission can still appear on both sides. Linear map uses one scale on both sides, clipping the central peak at the largest density for |x| ≥ '+Math.min(range/2,20)+' a.u. within the view.</p>'+
+   '<h3>Complex absorbing potential</h3><p>Full box + CAP shows the absorbing region in amber. The line traces W(x) on a separate linear scale from 0 to 2 a.u. The Hamiltonian includes −iW(x), with W = 2 [max(0, |x| − 200) / 80]⁴ in atomic units.</p>'+
+   '<p>CAP loss is 1 − ‖ψ(t)‖². The ionization result uses 1 − Σ |⟨n|ψ(T)⟩|² at T = '+(sim.projectionTime/1000).toFixed(4)+' fs, including continuum density still inside the box. The movie and the projection can end at different times.</p>');
+ };
  $('atPeak').onclick=()=>seekTime(0);
- $('zoomX').onclick=()=>{range=range===12?80:12;set('zoomX',range===80?'View ±12 a.u.':'View ±80 a.u.');build();paint()};
+ function setRange(value){
+  range=value;
+  set('zoomX',range===12?'View ±80 a.u.':'View ±12 a.u.');
+  set('capView',range===280?'Hide CAP · ±80':'Full box + CAP');
+  build();paint()
+ }
+ $('zoomX').onclick=()=>setRange(range===12?80:12);
+ $('capView').onclick=()=>setRange(range===280?80:280);
  $('logY').onclick=()=>{log=!log;set('logY',log?'Linear density':'Log density');paint()};
  for(const id of ['complexMode','densityMode'])$(id).onclick=()=>{real=id==='complexMode';pressed($('complexMode'),real);pressed($('densityMode'),!real);$('logY').hidden=real;paint()};
  pressed($('densityMode'),true);pressed($('complexMode'),false);
@@ -160,6 +219,6 @@ function movies(){
   const a=document.createElement('a');a.href=pg.toDataURL();a.download='BeamLab-frame-'+idx+'.png';a.click()
  };
  new ResizeObserver(paint).observe(canvas);
- return {load(data,s){sim=data;shot=s;idx=0;build();start()},stop,paint};
+ return {load(data,s){sim=data;shot=s;idx=0;set('atSurface','±'+sim.detector.toFixed(1)+' a.u.');build();start()},stop,paint};
 }
 

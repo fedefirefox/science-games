@@ -3,7 +3,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#070b12"><title>Beam Lab · Electron-beam ionization</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%235ee1ff' d='M23 1L4 24h13l-2 15 21-25H23Z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css"></head>
+<link rel="stylesheet" href="style.css?v=4"></head>
 <body>
 <header><div class="wrap head">
   <div class="brand"><svg viewBox="0 0 52 40" fill="none" stroke="currentColor" stroke-width="2.6"><g transform="rotate(-22 26 20)"><ellipse cx="31" cy="20" rx="9" ry="17"/><ellipse cx="38" cy="20" rx="9" ry="17" opacity=".5"/><path d="M3 20h42M10 14h16M10 26h16" stroke-linecap="round"/></g></svg>BEAM<span>LAB</span></div>
@@ -51,8 +51,12 @@
   <div class="panel viewer">
     <div class="line"><h2>Wavefunction</h2><div class="seg mini"><button id="densityMode">|ψ|²</button><button id="complexMode">Re / Im</button></div><button id="expand" data-ic="full" class="square" title="Expand movie" aria-label="Expand movie"></button></div>
     <div id="waveWrap"><canvas id="wave" aria-label="Evolving one-dimensional wavefunction with position-time map below. Drag to seek in time."></canvas></div>
-    <div class="transport"><button class="square" data-ic="reset" id="rewind" title="Replay movie" aria-label="Replay movie"></button><button class="square" id="play" data-ic="pause" aria-label="Play or pause movie"></button><input type="range" min="0" step="1" id="seek" aria-label="Movie frame"><strong id="stamp"></strong><button id="speed">1×</button></div>
-    <div class="line foot"><button id="zoomX" class="link">View ±12 a.u.</button><button id="logY" class="link">Linear density</button><button id="atPeak" class="link">Peak field</button><button id="saveFrame" data-ic="download" class="link">Frame</button></div>
+    <div class="diagnostic">
+     <button class="link" id="fluxHelp" title="How direction and absorption are calculated">Net flux <span id="atSurface"></span> ⓘ</button>
+     <span id="sides"></span><span class="lossLabel">CAP loss <b id="capLoss"></b></span>
+    </div>
+    <div class="transport"><button class="square" data-ic="reset" id="rewind" title="Replay movie" aria-label="Replay movie"></button><button class="square" id="play" data-ic="pause" aria-label="Play or pause movie"></button><input type="range" min="0" step="1" id="seek" aria-label="Movie frame"><strong id="stamp"></strong><button id="speed">1×</button><button id="loop" aria-pressed="true" title="Loop playback">Loop</button></div>
+    <div class="line foot"><button id="zoomX" class="link">View ±12 a.u.</button><button class="link" id="capView">Full box + CAP</button><button id="logY" class="link">Linear density</button><button class="link" id="linearMap">Linear map</button><button id="atPeak" class="link">Peak field</button><button id="saveFrame" data-ic="download" class="link">Frame</button></div>
   </div>
   <aside class="panel outcome">
    <div class="line"><h2>Ionization probability</h2><button id="export" class="link" data-ic="download">CSV</button></div>
@@ -72,5 +76,5 @@
 </main>
 <dialog id="dialog"><div class="line"><h2 id="dialogTitle"></h2><button class="square close" aria-label="Close dialog">×</button></div><div id="content"></div></dialog>
 <noscript>Enable JavaScript to run Beam Lab.</noscript>
-<script src="data.js"></script><script src="physics.js"></script><script src="charts.js"></script><script src="solver.js?v=2"></script><script src="beam.js?v=3"></script><script src="movie.js"></script><script src="app.js?v=2"></script><script src="notes.js"></script>
+<script src="data.js"></script><script src="physics.js"></script><script src="charts.js"></script><script src="solver.js?v=4"></script><script src="beam.js?v=4"></script><script src="movie.js?v=4"></script><script src="app.js?v=4"></script><script src="notes.js?v=4"></script>
 </body></html>

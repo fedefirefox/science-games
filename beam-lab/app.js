@@ -70,7 +70,7 @@ function render(){
  $('launch').disabled=high;
  $('hint').classList.toggle('warn',high||low);
  set('hint',high?'Above '+curve.max+' a.u. · <button class="link" id="fit">Fit charge to scan</button>':low?'Below scan · Direct solve only. Tiny yields have limited precision.':
- (c===2?'30% pedestal + 70% spike. ':'')+(beam?'Duration changes at fixed charge.':'Duration changes at fixed field.'));
+ (c===2?'Peak current is 30% pedestal + 70% spike. ':'')+(beam?'Duration changes at fixed charge.':'Duration changes at fixed field.'));
  if(high)$('fit').onclick=()=>{s.q=M.charge(M.required(curve.max,sigma,u),c,w);render()};
  const data=[['Peak current',fmt(k),'kA'],['Peak field',fmt(e*M.au),'GV/m'],[beam?'Local field':'Charge',fmt(beam?e:q),beam?'a.u.':'pC'],['Target radius',fmt(u*sigma),'μm']];
  set('readouts',data.map(([label,v,unit])=>'<div><small>'+label+'</small><b>'+v+'</b><span>'+unit+'</span></div>').join(''));
@@ -146,7 +146,8 @@ function launch(){
  let start=performance.now(),result=null,progress=0,skip=false,hit=false;
  set('stage','Accelerating');beep(55,420,2.5);
  const key=[s.c,s.w,s.e].join('/');
- if(last?.key===key)result=last.data;
+ const reused=last?.key===key;
+ if(reused)result=last.data;
  else{
   const url=URL.createObjectURL(new Blob(['('+function(){
    self.onmessage=ev=>{try{const data=propagate(ev.data,p=>postMessage(p));postMessage({data},data.frames.map(frame=>frame.buffer))}catch(error){postMessage({error:error.message})}};
@@ -166,12 +167,12 @@ function launch(){
   if($('stage').textContent!==label)set('stage',label);
   if($('skip').textContent!==(p<1?'Skip flight':'Cancel'))$('skip').textContent=p<1?'Skip flight':'Cancel';
   if(p>=1&&!result)$('skip').onclick=cancel;
-  if(p>=1&&result){setBusy(false);finish(result)}else requestAnimationFrame(advance);
+  if(p>=1&&result){setBusy(false);finish(result,reused)}else requestAnimationFrame(advance);
  }
  requestAnimationFrame(advance)
 }
 function cancel(){job++;worker?.terminate();setBusy(false);schedule()}
-function finish(data){
+function finish(data,reused){
  const exact=s.curve.at(s.e,true);
  s.answer={p:data.ion,bound:data.bound,k:exact?.k,exact:!!exact?.exact,direct:true};
  const shot={...s,seq:(logbook[0]?.seq||0)+1};
@@ -179,7 +180,7 @@ function finish(data){
  set('count',logbook.length);$('play').blur();
  $('setup').hidden=true;$('results').hidden=false;
  set('shotTitle','Shot '+String(shot.seq).padStart(2,'0')+' · '+names[s.c]);
- set('yield',pct(data.ion));set('origin','1D TDSE · '+data.n.toLocaleString('en-US')+' grid points'+(data.ion<1e-8?' · Near numerical floor':''));
+ set('yield',pct(data.ion));set('origin',(reused?'Replayed TDSE':'Live TDSE')+' · '+data.n.toLocaleString('en-US')+' grid points'+(data.ion<1e-8?' · Near numerical floor':''));
  const a=s.answer,ex=sum(a.bound.slice(1));
  const groups=[['1g · ground',a.bound[0],'#61d5ff'],['2u',a.bound[1],'#958bea'],['Higher g',sum(a.bound.filter((_,j)=>j>=2&&!(j%2))),'#bb99ff'],['Higher u',sum(a.bound.filter((_,j)=>j>=3&&j%2)),'#e5b8ff'],['Ionized',a.p,'#ffb96a']];
  set('bars',groups.map(([name,v,col])=>'<div class="bar" style="--bar:'+col+'"><span>'+name+'</span><div><div style="width:'+100*v+'%"></div></div><b>'+pct(v)+'</b></div>').join(''));

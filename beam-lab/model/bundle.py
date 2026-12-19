@@ -4,7 +4,7 @@ import re, sys
 site=Path(__file__).resolve().parents[1]
 def read(name):
     return (site/name).read_text(encoding='utf-8-sig')
-html=read('index.html').replace('<link rel="stylesheet" href="style.css">','<style>'+read('style.css')+'</style>')
+html=read('index.html').replace('<link rel="stylesheet" href="style.css?v=4">','<style>'+read('style.css')+'</style>')
 html=re.sub(r'<script src="([\w.]+)(?:\?v=\d+)?"></script>',lambda m:'<script>'+read(m[1])+'</script>',html)
 assert 'src=' not in html and html.count('<script>')==8
 dst=Path(sys.argv[1] if len(sys.argv)>1 else 'Electron-Beam-Ionization.html')
