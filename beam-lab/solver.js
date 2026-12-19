@@ -36,7 +36,34 @@ function state(k){
  }
  return v;
 }
-r.set(state(0));
+const basis=energies.map((_,k)=>state(k));
+r.set(basis[0]);
+// Coordinate dipole in the field-free bound subspace. Only opposite
+// parities couple. The real basis and psi both include sqrt(dx).
+const pairs=[],dipole=[],pairDipole=[];
+for(let a=0;a<basis.length;a++)for(let b=a+1;b<basis.length;b+=2){
+ let element=0;
+ for(let j=0;j<n;j++)element+=basis[a][j]*x[j]*basis[b][j];
+ pairs.push([a,b,2*element]);
+}
+const cr=new Float64Array(basis.length),ci=cr.slice();
+function coefficients(){
+ for(let k=0;k<basis.length;k++){
+  const v=basis[k];let a=0,b=0;
+  for(let j=0;j<n;j++){a+=v[j]*r[j];b+=v[j]*i[j]}
+  cr[k]=a;ci[k]=b;
+ }
+}
+function sampleDipole(){
+ coefficients();
+ let sum=0;
+ for(const [a,b,d] of pairs){
+  const value=d*(cr[a]*cr[b]+ci[a]*ci[b]);
+  if(a===0&&b===1)pairDipole.push(value);
+  sum+=value;
+ }
+ dipole.push(sum);
+}
 // The grid amplitudes already include sqrt(dx). Sum the signed CN midpoint
 // current on the two links closest to x = +/-30, well inside the absorber.
 const mid=n>>1, out=Math.round(30/dx+.5), left=mid-out, right=mid+out;
@@ -79,6 +106,7 @@ for(let t=win;t<end;t+=c===3?(t<2*w?3:8):c===2&&Math.abs(t)<4*S?4:42)snaps.push(
 snaps.push(end);
 let shot=0;
 function snap(time){
+ sampleDipole();
  const frame=new Float32Array(2*count);
  // Accumulate on the propagation grid, independently of the display mesh.
  let norm=0,inside=0;
@@ -99,11 +127,8 @@ function snap(time){
  frames.push(frame);times.push(time);flux.push([minus,plus]);
 }
 function project(){
- bound=energies.map((en,k)=>{
-   const v=state(k); let a=0,b=0;
-   for(let j=0;j<n;j++){a+=v[j]*r[j];b+=v[j]*i[j]}
-   return a*a+b*b;
- });
+ coefficients();
+ bound=energies.map((en,k)=>cr[k]**2+ci[k]**2);
  const pop=bound.reduce((a,b)=>a+b,0);
  let norm=0;
  for(let j=0;j<n;j++)norm+=r[j]*r[j]+i[j]*i[j];
@@ -127,7 +152,7 @@ for(let k=0;k<spans.length;k++){
  }
  if(k===initial-1)project();
 }
-return {frames,times,rad,n,bound,ion,absorbedNorm,energies,projectionTime:spans[initial-1][1],detector,flux,loss};
+return {frames,times,rad,n,bound,ion,absorbedNorm,energies,projectionTime:spans[initial-1][1],detector,flux,loss,dipole,pairDipole};
 }
 if(typeof module==='object'&&module.exports) module.exports=propagate;
 

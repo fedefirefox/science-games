@@ -56,7 +56,7 @@ function fieldMap(){
 }
 function movies(){
  const canvas=$('wave'),wrap=canvas.closest('.viewer');
- let sim,shot,map,idx=0,running=false,speed=1,range=80,loop=true,linearMap=false,mapPeak=1,traceMax=.8,log=false,real=false,clock=0,raf=0;
+ let core=true,allBound=false,sim,shot,map,idx=0,running=false,speed=1,range=80,loop=true,linearMap=false,mapPeak=1,traceMax=.8,log=false,real=false,clock=0,raf=0;
  function build(){
   const frames=sim.frames,n=frames[0].length/2;
   // Uniform physical time in the position–time image, including mixed pulses.
@@ -84,32 +84,40 @@ function movies(){
  function paint(){
   if(!sim)return;
   const cv=surface(canvas);if(!cv)return;
-  const {g,w,h,text,line,vertical}=cv,small=w<480,L=small?48:61,R=w-15,W=R-L,T=34,B=Math.round(h*.46),U=B+48,D=h-39,H=D-U;
+  const {g,w,h,text,line,vertical}=cv,stack=w<570,L=stack?52:61,R=w-18,W=R-L;
+  const T=31,B=Math.round(stack?h*.255:h*.41),U=stack?2*B+110:B+75,D=h-39,H=D-U;
+  const endX=stack?R:Math.floor(w*.52),traceWidth=endX-L;
+  const traceRange=range===280?280:core?12:80;
+  const A=stack?L:endX+74,Z=R,top=stack?B+76:T,bottom=stack?2*B+45:B;
   const a=sim.frames[idx],time=sim.times[idx],t0=sim.times[0],t1=sim.times.at(-1);
   const lo=real?-1:log?-8:0,hi=real?1:log?0:traceMax;
   const yy=y=>B-(y-lo)*(B-T)/(hi-lo);
   const field=time>sim.projectionTime?0:shot.e*M.au*M.waveform(time,shot.c,shot.w);
   text('E(t)  '+fmt(field,3)+' GV/m',L,15,'left','#d6e6ff');
-  if(range===280&&w>485)text('CAP  W(x) = 0–2 a.u.',(L+R)/2,15,'center','#ffcb87');
-  if(real){text('Re ψ',R-50,15,'right','#59e8ff');text('Im ψ',R,15,'right','#ffb26e')}
-  else text(log?'Log |ψ|²':'Linear |ψ|²',R,15,'right','#5de0fb');
+  if(range===280&&traceWidth>414)text('CAP  W(x) = 0–2 a.u.',(L+endX)/2,15,'center','#ffcb87');
+  if(real){text('Re ψ',endX-50,15,'right','#59e8ff');text('Im ψ',endX,15,'right','#ffb26e')}
+  else text(log?'Log |ψ|²':'Linear |ψ|²',endX,15,'right','#5de0fb');
   for(let i=0;i<=4;i++){
    let y=lo+(hi-lo)*i/4;
-   line(L,yy(y),R,yy(y));text(!real&&log?(y?'10'+Charts.sup(y):'1'):fmt(y,3),L-7,yy(y)+4,'right')
+   line(L,yy(y),endX,yy(y));text(!real&&log?(y?'10'+Charts.sup(y):'1'):fmt(y,3),L-7,yy(y)+4,'right')
   }
   vertical(real?'ψ (a.u.)':'|ψ|² (a.u.)',12,(B+T)/2);
   g.drawImage(map,L,U,W,H);
   const X=x=>L+W*(.5+x/(2*range));
   const ticks=range===280?[-280,-200,0,200,280]:[-range,-range/2,0,range/2,range];
   for(const v of ticks){
-   const x=X(v);line(x,T,x,B);line(x,U,x,D,'#9cc4ea27');
+   const x=X(v),xt=L+(x-L)*traceWidth/W;
+   line(xt,T,xt,B);line(x,U,x,D,'#9cc4ea27');
+   if(traceWidth>265||Math.abs(v)!==200)text(Math.round(v*traceRange/range),xt,B+15);
    text(v,x,D+16,range===280&&w<360&&Math.abs(v)===280?(v<0?'right':'left'):'center')
   }
+  text('x (a.u.)',(L+endX)/2,B+31);
   if(range===280){
    for(const side of [-1,1]){
-    const x=X(side*200),edge=X(side*280),mid=(x+edge)/2;
-    g.fillStyle='#ffae491a';g.fillRect(x,T,edge-x,B-T);g.fillRect(x,U,edge-x,H);
-    g.setLineDash([4,4]);line(x,T,x,B,'#ffc77fa6');line(x,U,x,D,'#ffc77fa6');g.setLineDash([]);
+    const x=L+traceWidth*(.5+side*200/560),edge=side===1?endX:L,mid=(x+edge)/2;
+    const mapX=X(side*200),mapEdge=X(side*280);
+    g.fillStyle='#ffae491a';g.fillRect(x,T,edge-x,B-T);g.fillRect(mapX,U,mapEdge-mapX,H);
+    g.setLineDash([4,4]);line(x,T,x,B,'#ffc77fa6');line(mapX,U,mapX,D,'#ffc77fa6');g.setLineDash([]);
     // The amber curve is W(x) / 2 a.u. on an independent linear scale.
     g.beginPath();
     for(let j=0;j<=48;j++){
@@ -140,21 +148,48 @@ function movies(){
   for(let i=0;i<=4;i++){const u=i/4,y=U+H*u;text(fmt((t0+(t1-t0)*u)/1000,2),L-6,y+4,'right')}
   const y=U+H*(time-t0)/(t1-t0);
   line(L,y,R,y,'#fafcff');g.fillStyle='white';g.fillRect(L-3,y-2,4,4);
-  g.save();g.beginPath();g.rect(L,T,W,B-T);g.clip();
+  g.save();g.beginPath();g.rect(L,T,traceWidth,B-T);g.clip();
   const count=a.length/2;
   for(let part=0;part<=(real?1:0);part++){
    g.beginPath();
    const color=part?'#ffb26e':'#58e2ff';
    for(let j=0;j<count;j++){
     const v=real?a[2*j+part]:a[2*j]**2+a[2*j+1]**2;
-    const x=L+W*(.5+(j/(count-1)-.5)*sim.rad/range);
+    const x=L+traceWidth*(.5+(j/(count-1)-.5)*sim.rad/traceRange);
     const y=yy(!real&&log?Math.max(-8,Math.log10(v+1e-14)):v);
     if(!j)g.moveTo(x,y);else g.lineTo(x,y);
    }
    g.strokeStyle=color;g.lineWidth=1.9;g.stroke();
-   if(!real){g.lineTo(R,B);g.lineTo(L,B);g.closePath();let grad=g.createLinearGradient(0,T,0,B);grad.addColorStop(0,'#3dd6ff70');grad.addColorStop(1,'#47ddff05');g.fillStyle=grad;g.fill()}
+   if(!real){g.lineTo(endX,B);g.lineTo(L,B);g.closePath();let grad=g.createLinearGradient(0,T,0,B);grad.addColorStop(0,'#3dd6ff70');grad.addColorStop(1,'#47ddff05');g.fillStyle=grad;g.fill()}
   }
   g.restore();
+  // The horizontal axis here is physical time, also used vertically below.
+  const series=allBound?sim.dipole:sim.pairDipole;
+  const extremum=series.reduce((m,v)=>Math.max(m,Math.abs(v)),0);
+  const pow=10**Math.floor(Math.log10(Math.max(.0001,extremum)));
+  const span=Math.max(.0001,Math.ceil(extremum*1.05/pow)*pow);
+  const Xd=t=>A+(Z-A)*(t-t0)/(t1-t0),Yd=v=>(bottom+top)/2-(bottom-top)*.5*v/span;
+  text(allBound?'Bound dipole':'1g–2u dipole',A,top-16,'left','#f6c583');
+  text((Math.abs(series[idx])<1e-8?'0':fmt(series[idx],3))+' a.u.',Z,top-16,'right','#ffbf70');
+  for(let j=-1;j<=1;j++){
+   const row=Yd(j*span);line(A,row,Z,row,j===0?'#546077':'#263349');
+   text(fmt(j*span,2),A-7,row+4,'right');
+  }
+  const marks=Z-A<292?2:4;
+  for(let j=0;j<=marks;j++){
+   const t=t0+j*(t1-t0)/marks,xx=Xd(t);line(xx,top,xx,bottom);
+   text(fmt(t/1000,3),xx,bottom+15);
+  }
+  text('Time (fs)',(A+Z)/2,bottom+31);
+  const cx=Xd(time),cy=Yd(series[idx]);
+  g.beginPath();
+  for(let j=0;j<series.length;j++)g.lineTo(Xd(sim.times[j]),Yd(series[j]));
+  g.lineWidth=1.5;g.strokeStyle='#9c7954';g.stroke();
+  g.beginPath();
+  for(let j=0;j<=idx;j++)g.lineTo(Xd(sim.times[j]),Yd(series[j]));
+  g.lineWidth=1.9;g.strokeStyle='#ffc174';g.stroke();g.lineWidth=1;
+  line(cx,top,cx,bottom,'#ffdfaaa0');
+  g.beginPath();g.arc(cx,cy,3.6,0,Math.PI*2);g.fillStyle='#ffe6af';g.fill();
   const [minus,plus]=sim.flux[idx],total=minus+plus;
   const share=v=>v/total<.00005?'&lt;0.005%':v/total>.99995?'&gt;99.995%':(100*v/total).toFixed(2)+'%';
   set('sides',total<1e-9?'Awaiting outflow':Math.min(minus,plus)<-1e-12?'Net inward flow on one side':
@@ -162,7 +197,11 @@ function movies(){
   set('capLoss',sim.loss[idx]<1e-9?'≈ 0%':pct(sim.loss[idx]));
   set('stamp',(time/1000).toFixed(3)+' fs');slider('seek',idx,0,sim.frames.length-1);
   $('seek').setAttribute('aria-valuetext',$('stamp').textContent);
-  canvas.pick=ev=>{const r=canvas.getBoundingClientRect();if(ev.clientY<r.top+U-6)return;const u=clamp((ev.clientY-r.top-U)/H,0,1);seekTime(t0+(t1-t0)*u)};
+  canvas.pick=ev=>{
+   const r=canvas.getBoundingClientRect(),x=ev.clientX-r.left,y=ev.clientY-r.top;
+   if(y>=top-6&&y<=bottom+8&&x>=A-8)seekTime(t0+(t1-t0)*clamp((x-A)/(Z-A),0,1));
+   else if(y>=U-6)seekTime(t0+(t1-t0)*clamp((y-U)/H,0,1));
+  };
  }
  function seekTime(t){let n=sim.times.findIndex(x=>x>=t);if(n===-1)n=sim.times.length-1;if(n>0&&t-sim.times[n-1]<sim.times[n]-t)n--;seek(n)}
  function seek(n){stop();idx=n;paint()}
@@ -186,6 +225,11 @@ function movies(){
  $('play').onclick=()=>running?stop():start();
  $('rewind').onclick=()=>{idx=0;start()};
  $('speed').onclick=()=>{speed=({1:2,2:.25,.25:.5,.5:1})[speed];set('speed',speed+'×');clock=performance.now()};
+ $('dipoleMode').onclick=()=>{
+  allBound=!allBound;
+  set('dipoleMode',allBound?'Dipole · All bound':'Dipole · 1g–2u');
+  paint()
+ };
  $('loop').onclick=()=>{loop=!loop;pressed($('loop'),loop);if(!loop&&idx===sim.frames.length-1)stop()};
  $('linearMap').onclick=()=>{linearMap=!linearMap;set('linearMap',linearMap?'Use log map':'Use linear map');build();paint()};
  $('fluxHelp').onclick=()=>{
@@ -201,10 +245,15 @@ function movies(){
  $('atPeak').onclick=()=>seekTime(0);
  function setRange(value){
   range=value;
-  set('zoomX',range===12?'View ±80 a.u.':'View ±12 a.u.');
+  set('zoomX',range===12?'Map ±80':'Map ±12');
+  $('coreZoom').hidden=range===280;
   set('capView',range===280?'Hide CAP · ±80':'Full box + CAP');
   build();paint()
  }
+ $('coreZoom').onclick=()=>{
+  core=!core;
+  set('coreZoom',core?'1D ±80':'1D ±12');paint()
+ };
  $('zoomX').onclick=()=>setRange(range===12?80:12);
  $('capView').onclick=()=>setRange(range===280?80:280);
  $('logY').onclick=()=>{log=!log;set('logY',log?'Use linear trace':'Use log trace');paint()};
@@ -225,7 +274,7 @@ function movies(){
   let peak=0;
   for(const a of sim.frames)for(let j=0;j<a.length;j+=2)peak=Math.max(peak,a[j]**2+a[j+1]**2);
   traceMax=Math.max(.8,Math.ceil(peak*5)/5);
-  set('atSurface','±'+sim.detector.toFixed(1)+' a.u.');build();start()
- },stop,paint};
+  set('atSurface','±'+sim.detector.toFixed(1)+' a.u.');build()
+ },start,stop,paint};
 }
 

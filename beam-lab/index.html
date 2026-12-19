@@ -3,12 +3,12 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#070b12"><title>Beam Lab · Electron-beam ionization</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%235ee1ff' d='M23 1L4 24h13l-2 15 21-25H23Z'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=4"></head>
+<link rel="stylesheet" href="style.css?v=7"></head>
 <body>
 <header><div class="wrap head">
   <div class="brand"><svg viewBox="0 0 52 40" fill="none" stroke="currentColor" stroke-width="2.6"><g transform="rotate(-22 26 20)"><ellipse cx="31" cy="20" rx="9" ry="17"/><ellipse cx="38" cy="20" rx="9" ry="17" opacity=".5"/><path d="M3 20h42M10 14h16M10 26h16" stroke-linecap="round"/></g></svg>BEAM<span>LAB</span></div>
   <h1>Electron-beam ionization</h1>
-  <nav><a class="paper" href="https://arxiv.org/abs/2612.25693" target="_blank" rel="noopener" data-ic="paper">Read the paper</a><button id="historyBtn" data-ic="clock">Shot log <span id="count">0</span></button><button id="methods" data-ic="book">Model notes</button><button class="square" id="audio" data-ic="mute" aria-label="Turn sound on" title="Turn sound on"></button><button class="square" id="full" data-ic="full" aria-label="Toggle fullscreen" title="Fullscreen"></button></nav>
+  <nav><a class="paper" href="https://arxiv.org/abs/2612.25693" target="_blank" rel="noopener" data-ic="paper">Read the paper</a><button id="historyBtn" data-ic="clock">Shot log <span id="count">0</span></button><button id="methods" data-ic="book">Model notes</button><button class="square" id="audio" data-ic="sound" aria-label="Mute music and sounds" title="Mute music and sounds"></button><button class="square" id="full" data-ic="full" aria-label="Toggle fullscreen" title="Fullscreen"></button></nav>
 </div></header>
 <main class="wrap" id="lab">
 <section id="setup" class="layout">
@@ -49,14 +49,14 @@
  <div class="resultTitle line"><h2 id="shotTitle"></h2><div class="actions"><button class="secondary" id="back" data-ic="sliders">Beam settings</button><button class="primary" id="again" data-ic="reset">Repeat shot</button></div></div>
  <div class="layout">
   <div class="panel viewer">
-    <div class="line"><h2>Wavefunction</h2><div class="seg mini"><button id="densityMode">|ψ|²</button><button id="complexMode">Re / Im</button></div><button id="expand" data-ic="full" class="square" title="Expand movie" aria-label="Expand movie"></button></div>
-    <div id="waveWrap"><canvas id="wave" aria-label="Evolving one-dimensional wavefunction with position-time map below. Drag to seek in time."></canvas></div>
+    <div class="line"><h2>Wavefunction</h2><div class="seg mini"><button id="densityMode">|ψ|²</button><button id="complexMode">Re / Im</button></div><button id="dipoleMode" class="link" title="Switch between the 1g–2u contribution and all bound states">Dipole · 1g–2u</button><button id="expand" data-ic="full" class="square" title="Expand movie" aria-label="Expand movie"></button></div>
+    <div id="waveWrap"><canvas id="wave" aria-label="Evolving one-dimensional wavefunction and bound dipole with position-time map below. Drag on the dipole or map to seek in time."></canvas></div>
     <div class="diagnostic">
      <button class="link" id="fluxHelp" title="How direction and absorption are calculated">Net flux <span id="atSurface"></span> ⓘ</button>
      <span id="sides"></span><span class="lossLabel">CAP loss <b id="capLoss"></b></span>
     </div>
     <div class="transport"><button class="square" data-ic="reset" id="rewind" title="Replay movie" aria-label="Replay movie"></button><button class="square" id="play" data-ic="pause" aria-label="Play or pause movie"></button><input type="range" min="0" step="1" id="seek" aria-label="Movie frame"><strong id="stamp"></strong><button id="speed">1×</button><button id="loop" aria-pressed="true" title="Loop playback">Loop</button></div>
-    <div class="line foot"><button id="zoomX" class="link">View ±12 a.u.</button><button class="link" id="capView">Full box + CAP</button><button id="logY" class="link">Use log trace</button><button class="link" id="linearMap">Use linear map</button><button id="atPeak" class="link">Peak field</button><button id="saveFrame" data-ic="download" class="link">Frame</button></div>
+    <div class="line foot"><button id="coreZoom" class="link">1D ±80</button><button id="zoomX" class="link">Map ±12</button><button class="link" id="capView">Full box + CAP</button><button id="logY" class="link">Use log trace</button><button class="link" id="linearMap">Use linear map</button><button id="atPeak" class="link">Peak field</button><button id="saveFrame" data-ic="download" class="link">Frame</button></div>
   </div>
   <aside class="panel outcome">
    <div class="line"><h2>Ionization probability</h2><button id="export" class="link" data-ic="download">CSV</button></div>
@@ -75,6 +75,16 @@
 <div class="learn"><div><strong>Want to know more?</strong><p>Strong Matter–Matter Interaction Driven by Attosecond Relativistic Electron Beams</p></div><a class="paper" href="https://arxiv.org/abs/2612.25693" target="_blank" rel="noopener" data-ic="paper">Read on arXiv</a></div><footer><span>F. Vismarra et al. · Helium-calibrated 1D TDSE</span><a href="https://github.com/fedefirefox/science-games/tree/main/beam-lab" rel="noopener" target="_blank">Source on GitHub</a></footer>
 </main>
 <dialog id="dialog"><div class="line"><h2 id="dialogTitle"></h2><button class="square close" aria-label="Close dialog">×</button></div><div id="content"></div></dialog>
+<dialog id="victory" aria-labelledby="congratulations" aria-describedby="milestone">
+ <div class="rays"></div>
+ <div class="winBody">
+  <span id="milestone"><strong id="excitedShare"></strong> bound excitation · 15% goal</span>
+  <img width="260" height="260" src="attosecond-schrodinger-cat.gif" alt="Schrödinger’s cat under a passing X-ray wave">
+  <h2 id="congratulations">Congratulations!</h2>
+  <p>You created a superposition of states.</p>
+  <button id="continueShot" class="primary" autofocus>Return to simulation</button>
+ </div><div class="timer"></div>
+</dialog>
 <noscript>Enable JavaScript to run Beam Lab.</noscript>
-<script src="data.js"></script><script src="physics.js"></script><script src="charts.js"></script><script src="solver.js?v=4"></script><script src="beam.js?v=6"></script><script src="movie.js?v=6"></script><script src="app.js?v=5"></script><script src="notes.js?v=6"></script>
+<script src="data.js"></script><script src="physics.js"></script><script src="charts.js"></script><script src="solver.js?v=7"></script><script src="beam.js?v=6"></script><script src="movie.js?v=7"></script><script src="soundtrack.js?v=7"></script><script src="app.js?v=7"></script><script src="notes.js?v=7"></script>
 </body></html>

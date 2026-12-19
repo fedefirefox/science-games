@@ -18,6 +18,10 @@ for(const [c,idx,e] of [[3,2,.25],[1,2,.125],[2,2,.25],[3,0,.5],[2,2,.3],[3,6,.0
  else assert(Math.abs(b.ion-.012797717482719906)<1e-9);
  assert(b.frames.length>150 && b.frames.length===b.times.length && b.times[0]<0 && b.times.at(-1)>0);
  assert(b.frames.every((f,j)=>f.length===4482&&f.every(Number.isFinite)&&(!j||b.times[j]>b.times[j-1])));
+ for(const signal of [b.dipole,b.pairDipole]){
+   assert(signal.length===b.times.length && signal.every(Number.isFinite));
+   if(!e)assert(Math.max(...signal.map(Math.abs))<1e-9);
+ }
  assert(b.loss.length===b.times.length && b.flux.length===b.times.length);
  assert(b.loss.every((loss,j)=>loss>=0 && loss<=1 && (!j||loss>=b.loss[j-1]-1e-9)));
  if(c===3 && e===.25){
@@ -27,6 +31,16 @@ for(const [c,idx,e] of [[3,2,.25],[1,2,.125],[2,2,.25],[3,0,.5],[2,2,.3],[3,6,.0
    assert(b.loss.at(-1)>1e-8 && b.absorbedNorm<1e-8);
    const reversed=run({c,w,e:-e},()=>{});
    assert(Math.abs(reversed.ion-b.ion)<1e-9);
+   const crossings=[];
+   for(let j=1;j<b.times.length;j++){
+    const t=b.times[j],u=b.pairDipole[j-1],v=b.pairDipole[j];
+    if(t>360&&u<=0&&v>0)crossings.push(t-v*(t-b.times[j-1])/(v-u));
+    for(const key of ['pairDipole','dipole'])assert(Math.abs(b[key][j]+reversed[key][j])<1e-8);
+   }
+   const measured=(crossings.at(-1)-crossings[0])/(crossings.length-1);
+   const period=2*Math.PI*24.188843265864/(b.energies[1]-b.energies[0]);
+   assert(crossings.length>=7&&Math.abs(measured-period)<.1);
+   console.log('PASS 1g-2u period in as',measured,period);
    b.flux.forEach(([l,r],j)=>{
      const [rl,rr]=reversed.flux[j];
      assert(Math.abs(l-rr)+Math.abs(r-rl)<1e-9);

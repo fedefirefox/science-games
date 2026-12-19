@@ -23,3 +23,18 @@ input[type=range]{appearance:none;width:100%;height:20px;display:block;padding:0
 #loop{border-radius:6px;font-size:.77rem;padding:6px 7px;color:#aabbd3;border:1px solid #36445a}#loop[aria-pressed=true]{background:#0d2b38;border-color:#2b819a;color:var(--cyan)}
 @media(max-width:660px){.diagnostic{font-size:.74rem;gap:6px}.diagnostic b,#sides strong{font-size:.74rem}#sides{flex-basis:100%;order:3}#speed{min-width:28px}#loop{padding:5px 4px}.viewer .foot{gap:4px 12px}}
 @media(max-height:480px){.viewer.wide{overflow:auto}.viewer.wide #waveWrap{min-height:300px}}
+
+#dipoleMode{color:#ffc47b;font-size:.8rem}
+#victory{width:min(422px,92vw);max-height:94dvh;isolation:isolate;overflow-x:hidden;text-align:center;border:1px solid #5088a1;background:linear-gradient(165deg,#152e47,#0a1320 74%);box-shadow:0 0 110px #29b6f328}
+#victory[open]{animation:pop .26s ease-out}
+.winBody{padding:25px 16px}.winBody img{margin:18px auto;display:block;width:min(240px,48vh,68vw);height:auto;border-radius:16px;box-shadow:0 5px 30px #01071375;border:2px solid #b5ebff61}
+#milestone{font:.86rem var(--mono);color:#abd4ee}#milestone strong{color:#ffcc76}
+.winBody h2{font-size:1.95rem;color:#fff;letter-spacing:-.03em}.winBody p{color:#c9e7ff;margin:3px 0 21px}
+.winBody button{padding:11px 20px}
+#victory .timer{height:3px;background:var(--cyan);transform-origin:left}
+#victory[open] .timer{animation:countdown 4.4s linear forwards}
+.rays{position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.4;background:radial-gradient(ellipse at 50% 42%,#33caff85,transparent 61%),repeating-conic-gradient(from 0deg at 50% 42%,#48baf423 0deg 4deg,transparent 4deg 16deg);mask-image:linear-gradient(transparent,black 41%,transparent 78%)}
+@keyframes pop{from{opacity:0;transform:scale(.93)}to{opacity:1;transform:scale(1)}}
+@keyframes countdown{to{transform:scaleX(0)}}
+@media(max-width:640px){#waveWrap{min-height:590px}.viewer.wide #waveWrap{min-height:490px}.viewer.wide{overflow-y:auto}.viewer>.line:first-child{flex-wrap:wrap}#dipoleMode{order:4;width:100%;justify-content:flex-start}.winBody h2{font-size:1.6rem}}
+@media(prefers-reduced-motion:reduce){#victory[open]{animation:none}}

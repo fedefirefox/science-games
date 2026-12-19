@@ -41,7 +41,8 @@ function iconButton(id,name,label){set(id,icon(name));$(id).title=label;$(id).se
 document.querySelectorAll('[data-ic]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.ic)));
 const names=['','Pedestal','Pedestal + spike','Isolated spike'];
 const scene=beamScene($('space')),movie=movies(),logbook=[];
-let busy=false,paint=0,scanE,worker,job=0,last=null,sound=false,audioCtx;
+let busy=false,paint=0,scanE,worker,job=0,last=null;
+const score=soundtrack($('audio')),beep=score.sweep;
 const schedule=()=>{cancelAnimationFrame(paint);paint=requestAnimationFrame(draw)};
 function preset(c){
  Object.assign(s,{beam:true,c,idx:2,e:c===1?.125:.25,sigma:M.sigma,u:M.peakU,radius:false,zoom:false,comparison:false});
@@ -124,14 +125,6 @@ for(const id of ['map','fieldPlot','wave','ionPlot','orderPlot']){
  el.onpointerdown=ev=>{if(ev.button!==0||!el.pick)return;el.setPointerCapture(ev.pointerId);el.pick(ev)};
  el.onpointermove=ev=>{if(el.hasPointerCapture(ev.pointerId))el.pick(ev)};
 }
-function beep(a,b,seconds,vol=.05){
- if(!sound||!audioCtx)return;
- const now=audioCtx.currentTime,o=audioCtx.createOscillator(),g=audioCtx.createGain();
- o.frequency.setValueAtTime(a,now);o.frequency.exponentialRampToValueAtTime(b,now+seconds);
- g.gain.setValueAtTime(.001,now);g.gain.exponentialRampToValueAtTime(vol,now+.04);g.gain.exponentialRampToValueAtTime(.0001,now+seconds);
- o.connect(g).connect(audioCtx.destination);o.start();o.stop(now+seconds)
-}
-$('audio').onclick=()=>{if(!audioCtx)audioCtx=new AudioContext();sound=!sound;if(sound)audioCtx.resume();else audioCtx.suspend();beep(440,740,.18);iconButton('audio',sound?'sound':'mute',sound?'Mute sounds':'Turn sound on')};
 $('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{show('Fullscreen','<p>Fullscreen is unavailable in this browser. Open the GitHub Pages link in a separate tab.</p>')}};
 document.onfullscreenchange=()=>iconButton('full',document.fullscreenElement?'small':'full','Toggle fullscreen');
 function setBusy(v){
@@ -185,7 +178,11 @@ function finish(data,reused){
  const groups=[['1g · ground',a.bound[0],'#61d5ff'],['2u',a.bound[1],'#958bea'],['Higher g',sum(a.bound.filter((_,j)=>j>=2&&!(j%2))),'#bb99ff'],['Higher u',sum(a.bound.filter((_,j)=>j>=3&&j%2)),'#e5b8ff'],['Ionized',a.p,'#ffb96a']];
  set('bars',groups.map(([name,v,col])=>'<div class="bar" style="--bar:'+col+'"><span>'+name+'</span><div><div style="width:'+100*v+'%"></div></div><b>'+pct(v)+'</b></div>').join(''));
  set('summary',[['Bound excitation',pct(ex)],['Duration',duration(s.c,s.w)],['Peak field',fmt(s.e)+' a.u.'],['Peak current',fmt(s.k)+' kA'],['Charge',fmt(s.q)+' pC'],['Target radius',fmt(s.u*s.sigma)+' μm']].map(([k,v])=>'<div class="line"><span>'+k+'</span><b>'+v+'</b></div>').join(''));
- scanE=s.e;movie.load(data,shot);scanPlots();beep(600,900,.23);
+ scanE=s.e;movie.load(data,shot);scanPlots();
+ // The threshold is a gameplay goal on the excited probability, not
+ // a coherence percentage. The pure state must also retain ground amplitude.
+ if(ex>=.15 && a.bound[0]>1e-8)celebrate(ex,movie.start);
+ else{movie.start();beep(600,900,.23)}
 }
 function back(){if(busy)cancel();movie.stop();$('results').hidden=true;$('setup').hidden=false;render();window.scrollTo(0,0)}
 $('back').onclick=back;$('fresh').onclick=()=>{back();scene.home();preset(3)};
@@ -218,7 +215,7 @@ $('historyBtn').onclick=$('compare').onclick=()=>{
  document.querySelectorAll('[data-load]').forEach(b=>b.onclick=()=>{Object.assign(s,logbook[+b.dataset.load]);$('dialog').close();back()})
 };
 window.addEventListener('keydown',ev=>{
- if($('dialog').open||ev.altKey||ev.ctrlKey||ev.metaKey||ev.repeat)return;
+ if($('dialog').open||$('victory').open||ev.altKey||ev.ctrlKey||ev.metaKey||ev.repeat)return;
  if(ev.key==='Escape'&&busy){cancel();return}
  if(ev.target.matches('input,a')||ev.target.matches('button:focus-visible'))return;
  if(ev.code==='Space'){ev.preventDefault();if(busy)$('skip').click();else if($('setup').hidden)$('play').click();else launch()}
