@@ -6,7 +6,9 @@ Interactive companion to F. Vismarra et al., *Strong Matter–Matter Interaction
 
 ## Try it
 
-1. Start with the isolated spike. Drag to orbit, scroll to zoom or select the on-axis camera. Adjust charge, duration and transverse size. The bunch changes shape and color with its peak number density.
+Start with the [pedestal](https://fedefirefox.github.io/science-games/beam-lab/?profile=pedestal), [mixed bunch](https://fedefirefox.github.io/science-games/beam-lab/?profile=mixed) or [isolated spike](https://fedefirefox.github.io/science-games/beam-lab/?profile=spike).
+
+1. Drag to orbit, scroll to zoom or select the on-axis camera. Adjust charge, duration and transverse size. The bunch changes shape and color with its peak number density.
 2. Check the time trace and field map. Drag the map to choose the target radius and probe time. Lock the scale for comparisons. The mixed waveform has a separate spike zoom.
 3. Press **Launch beam** or Space. A camera tracks the bunch into a gas jet while a worker solves the time-dependent Schrödinger equation. Skip the flight or use Escape to cancel.
 4. Scrub through the density movie and the position–time map. Inspect the real and imaginary parts, zoom, save a frame, inspect all 29 bound states or download the shot and scan as CSV.
@@ -21,7 +23,7 @@ The worker in [solver.js](solver.js) propagates a complex wavefunction using the
 
 ### Reproduction limits
 
-The JavaScript port uses the length-gauge soft-core Hamiltonian with +xE(t) and a quartic absorber of strength 2 a.u. beyond |x| = 200 in a ±280 a.u. box. The paper's original Figure 3 scan used 1024 interior points in ±140 a.u., onset 100.8, strength 0.010, and 20 negative-energy levels. Its Figure 4 calculation used a velocity-gauge Fourier split operator in ±600 a.u. with onset 540. The app implements neither original code path verbatim. It does not fetch results from arXiv.
+The JavaScript port uses the length-gauge soft-core Hamiltonian with +xE(t) and a quartic absorber of strength 2 a.u. beyond |x| = 200 in a ±280 a.u. box. The project's archived Figure 3 intensity scan used 1024 interior points in ±140 a.u., onset 100.8, strength 0.010, and 20 negative-energy levels. A separate archived reference movie used a velocity-gauge Fourier split operator in ±600 a.u. with onset 540. The app implements neither original code path verbatim. It does not fetch results from arXiv.
 
 For an isolated Gaussian with 100 as FWHM, a rerun of the original scan preset at exactly 0.25 a.u. gave 0.098168414 compared with 0.098172451 here. At the original sample r/σᵣ = 1.5 (0.249432393 a.u.), the original gave 0.097383128 and the browser gave 0.097387102. The difference between fields matters. These values are for regression tests. Spatial convergence limits their precision.
 

@@ -226,4 +226,5 @@ window.addEventListener('keydown',ev=>{
 });
 const observer=new ResizeObserver(schedule);
 for(const id of ['fieldPlot','ionPlot','orderPlot','map'])observer.observe($(id));
-preset(3);
+const initialProfile=new URLSearchParams(location.search).get('profile');
+preset(initialProfile==='mixed'?2:initialProfile==='pedestal'?1:3);
