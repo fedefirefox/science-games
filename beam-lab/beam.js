@@ -137,13 +137,16 @@ function beamScene(canvas){
  function bunch(){
   const p=project(0,0,shift),c=project(0,0,shift+1),angle=Math.atan2(c[1]-p[1],c[0]-p[0]);
   const f=p[2],ry=Math.max(4,sz*f),rx=Math.sqrt(ry**2+(Math.hypot(sa,ca*se)*long*f)**2);
+  // Integrate the two current components using the same public charge
+  // function as the controls. The 30% pedestal weight is a peak fraction.
+  const fraction=model.c===2 ? M.charge(M.weights(2),1,M.long)/M.charge(1,2,model.w) : 0;
   ctx.globalCompositeOperation='lighter';
   haze(p[0],p[1],rx*4.7,ry*5,color(hue,.36),angle);
   haze(p[0],p[1],rx*3,ry*2.65,color(hue,.44),angle);
   haze(p[0],p[1],rx*1.85,ry*1.25,color(hue,.45),angle);
   const cnt=Math.round((W<520?2700:4800)*( .73+density*.58));
   const ink=[color(hue,.39),color(hue,.63),color(hue,.88),'#e9f9ffd9'];
-  const spin=.10*t,cs=cos(spin),sn=sin(spin),fraction=model.c===2?.3*M.long/M.meanWidth(2,model.w):0;
+  const spin=.10*t,cs=cos(spin),sn=sin(spin);
   ctx.lineCap='round';
   for(let j=0;j<cnt;j++){
    const [a,b,l,k,u,v]=dots[j];
@@ -187,9 +190,15 @@ function beamScene(canvas){
   F=Math.min(W*.88,H*1.99);shift=run?Math.max(0,(flight-.8)*33):0;
   if(!run&&!paused)travel+=dt*4.8;
   if(run)travel=flight<.56?flight*71:.56*71+(flight-.56)*14;
-  pipe();
-  if(run&&flight>.25)gas((.78-flight)*(34+30*(1-smooth((flight-.4)/.25)))+shift);
-  bunch();dirty=false;
+  // Starting the opaque background in additive mode accumulates previous
+  // frames. Keep lighting effects local even if a draw is interrupted.
+  ctx.globalCompositeOperation='source-over';
+  ctx.save();
+  try{
+   pipe();
+   if(run&&flight>.25)gas((.78-flight)*(34+30*(1-smooth((flight-.4)/.25)))+shift);
+   bunch();dirty=false;
+  }finally{ctx.restore()}
  }
  function resize(){
   W=canvas.clientWidth;H=canvas.clientHeight;scale=Math.min(1.7,devicePixelRatio||1);
