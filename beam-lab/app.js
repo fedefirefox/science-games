@@ -41,7 +41,7 @@ function iconButton(id,name,label){set(id,icon(name));$(id).title=label;$(id).se
 document.querySelectorAll('[data-ic]').forEach(el=>el.insertAdjacentHTML('afterbegin',icon(el.dataset.ic)));
 const names=['','Pedestal','Pedestal + spike','Isolated spike'];
 const scene=beamScene($('space')),movie=movies(),logbook=[];
-let busy=false,paint=0,scanE,worker,job=0,last=null,sound=false,audioCtx,phase=0;
+let busy=false,paint=0,scanE,worker,job=0,last=null,sound=false,audioCtx;
 const schedule=()=>{cancelAnimationFrame(paint);paint=requestAnimationFrame(draw)};
 function preset(c){
  Object.assign(s,{beam:true,c,idx:2,e:c===1?.125:.25,sigma:M.sigma,u:M.peakU,radius:false,zoom:false,comparison:false});
@@ -51,7 +51,7 @@ function preset(c){
 function render(){
  const {c,idx,beam,sigma,u}=s;
  Object.assign(s,curves[c][idx]);
- if(beam){s.k=M.current(s.q,c,s.w);s.e=M.field(s.k,sigma,u)}
+ if(beam){s.k=M.current(s.q,c,s.w);s.e=Number(M.field(s.k,sigma,u).toPrecision(14))}
  else{s.k=M.required(s.e,sigma,u);s.q=M.charge(s.k,c,s.w)}
  const {w,curve,k,q,e}=s;
  document.querySelectorAll('[data-case]').forEach(b=>pressed(b,+b.dataset.case===c));
@@ -159,12 +159,12 @@ function launch(){
  $('skip').onclick=()=>{skip=true};
  function advance(now){
   if(ticket!==job)return;
-  let p=skip?1:clamp((now-start)/6000,0,1);phase=p;
+  let p=skip?1:clamp((now-start)/6000,0,1);
   scene.fly(p);$('distance').style.setProperty('--travel',100*p+'%');
   if(p>.77&&!hit){hit=true;beep(570,46,.8,.09)}
   const label=p<.22?'Launching':p<.53?'In flight':p<.78?'Approaching gas':p<1?'Interaction':'Solving TDSE · '+Math.round(100*progress)+'%';
   if($('stage').textContent!==label)set('stage',label);
-  $('skip').textContent=p<1?'Skip flight':'Cancel';
+  if($('skip').textContent!==(p<1?'Skip flight':'Cancel'))$('skip').textContent=p<1?'Skip flight':'Cancel';
   if(p>=1&&!result)$('skip').onclick=cancel;
   if(p>=1&&result){setBusy(false);finish(result)}else requestAnimationFrame(advance);
  }
@@ -176,7 +176,7 @@ function finish(data){
  s.answer={p:data.ion,bound:data.bound,k:exact?.k,exact:!!exact?.exact,direct:true};
  const shot={...s,seq:(logbook[0]?.seq||0)+1};
  logbook.unshift(shot);if(logbook.length>30)logbook.pop();
- set('count',logbook.length);
+ set('count',logbook.length);$('play').blur();
  $('setup').hidden=true;$('results').hidden=false;
  set('shotTitle','Shot '+String(shot.seq).padStart(2,'0')+' · '+names[s.c]);
  set('yield',pct(data.ion));set('origin','1D TDSE · '+data.n.toLocaleString('en-US')+' grid points'+(data.ion<1e-8?' · Near numerical floor':''));
