@@ -25,7 +25,7 @@ The worker in [solver.js](solver.js) propagates a complex wavefunction using the
 
 The top-left linear density trace starts at ±12 a.u. to show the core oscillating. The lower log density map starts at ±80 a.u. The gold time trace uses the complex field-free bound amplitudes from the same shot. Click the dipole control to switch from the 1g–2u cross term to the whole bound coordinate moment. Both use the unnormalized convention dᵦ = ⟨ψᵦ|x|ψᵦ⟩. The electron's electric dipole is −dᵦ in atomic units. Drag along either time axis to seek. The sign reversal and 260.43 as beat period are covered in the propagation tests.
 
-Music starts with the first gesture. The speaker button mutes all audio. At least 15% excited bound probability with a surviving ground component triggers a brief victory tune and the [original animated cat](https://fedefirefox.github.io/federico.vismarra.myquantumreality/) before playback. This is a game threshold on the initial population. The simulation evolves a pure state. Measured populations alone would not certify coherence.
+Music starts with the first gesture. The speaker button mutes all audio. A final 2u population of at least 10% of the initial probability triggers a brief victory tune and the [original animated cat](https://fedefirefox.github.io/federico.vismarra.myquantumreality/) before playback. The game checks the unrounded 2u population alone. The simulation evolves a pure state. Measured populations alone would not certify coherence.
 
 ### Reproduction limits
 

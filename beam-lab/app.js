@@ -179,9 +179,9 @@ function finish(data,reused){
  set('bars',groups.map(([name,v,col])=>'<div class="bar" style="--bar:'+col+'"><span>'+name+'</span><div><div style="width:'+100*v+'%"></div></div><b>'+pct(v)+'</b></div>').join(''));
  set('summary',[['Bound excitation',pct(ex)],['Duration',duration(s.c,s.w)],['Peak field',fmt(s.e)+' a.u.'],['Peak current',fmt(s.k)+' kA'],['Charge',fmt(s.q)+' pC'],['Target radius',fmt(s.u*s.sigma)+' μm']].map(([k,v])=>'<div class="line"><span>'+k+'</span><b>'+v+'</b></div>').join(''));
  scanE=s.e;movie.load(data,shot);scanPlots();
- // The threshold is a gameplay goal on the excited probability, not
- // a coherence percentage. The pure state must also retain ground amplitude.
- if(ex>=.15 && a.bound[0]>1e-8)celebrate(ex,movie.start);
+ // Use the unrounded final 2u population as a fraction of the initial norm.
+ const population2u=a.bound[1];
+ if(population2u>=.10)celebrate(population2u,movie.start);
  else{movie.start();beep(600,900,.23)}
 }
 function back(){if(busy)cancel();movie.stop();$('results').hidden=true;$('setup').hidden=false;render();window.scrollTo(0,0)}
