@@ -211,8 +211,13 @@ function beamScene(canvas){
   }finally{ctx.restore()}
  }
  function resize(){
+  // Hiding the setup while showing a shot must not clear the last beam frame.
+  if(!canvas.clientWidth||!canvas.clientHeight)return;
   W=canvas.clientWidth;H=canvas.clientHeight;scale=Math.min(1.7,devicePixelRatio||1);
-  canvas.width=W*scale;canvas.height=H*scale;ctx.setTransform(scale,0,0,scale,0,0);dirty=true;
+  const w=Math.round(W*scale),h=Math.round(H*scale);
+  if(canvas.width!==w)canvas.width=w;
+  if(canvas.height!==h)canvas.height=h;
+  ctx.setTransform(scale,0,0,scale,0,0);dirty=true;
  }
  new ResizeObserver(resize).observe(canvas);resize();
  function camera(v){

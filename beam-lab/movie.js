@@ -56,7 +56,7 @@ function fieldMap(){
 }
 function movies(){
  const canvas=$('wave'),wrap=canvas.closest('.viewer');
- let sim,shot,map,idx=0,running=false,speed=1,range=80,loop=true,linearMap=false,mapPeak=1,log=true,real=false,clock=0,raf=0;
+ let sim,shot,map,idx=0,running=false,speed=1,range=80,loop=true,linearMap=false,mapPeak=1,traceMax=.8,log=false,real=false,clock=0,raf=0;
  function build(){
   const frames=sim.frames,n=frames[0].length/2;
   // Uniform physical time in the position–time image, including mixed pulses.
@@ -86,13 +86,13 @@ function movies(){
   const cv=surface(canvas);if(!cv)return;
   const {g,w,h,text,line,vertical}=cv,small=w<480,L=small?48:61,R=w-15,W=R-L,T=34,B=Math.round(h*.46),U=B+48,D=h-39,H=D-U;
   const a=sim.frames[idx],time=sim.times[idx],t0=sim.times[0],t1=sim.times.at(-1);
-  const lo=real?-1:log?-8:0,hi=real?1:log?0:.8;
+  const lo=real?-1:log?-8:0,hi=real?1:log?0:traceMax;
   const yy=y=>B-(y-lo)*(B-T)/(hi-lo);
   const field=time>sim.projectionTime?0:shot.e*M.au*M.waveform(time,shot.c,shot.w);
   text('E(t)  '+fmt(field,3)+' GV/m',L,15,'left','#d6e6ff');
   if(range===280&&w>485)text('CAP  W(x) = 0–2 a.u.',(L+R)/2,15,'center','#ffcb87');
   if(real){text('Re ψ',R-50,15,'right','#59e8ff');text('Im ψ',R,15,'right','#ffb26e')}
-  else text('Probability density',R,15,'right','#5de0fb');
+  else text(log?'Log |ψ|²':'Linear |ψ|²',R,15,'right','#5de0fb');
   for(let i=0;i<=4;i++){
    let y=lo+(hi-lo)*i/4;
    line(L,yy(y),R,yy(y));text(!real&&log?(y?'10'+Charts.sup(y):'1'):fmt(y,3),L-7,yy(y)+4,'right')
@@ -187,7 +187,7 @@ function movies(){
  $('rewind').onclick=()=>{idx=0;start()};
  $('speed').onclick=()=>{speed=({1:2,2:.25,.25:.5,.5:1})[speed];set('speed',speed+'×');clock=performance.now()};
  $('loop').onclick=()=>{loop=!loop;pressed($('loop'),loop);if(!loop&&idx===sim.frames.length-1)stop()};
- $('linearMap').onclick=()=>{linearMap=!linearMap;set('linearMap',linearMap?'Log map':'Linear map');build();paint()};
+ $('linearMap').onclick=()=>{linearMap=!linearMap;set('linearMap',linearMap?'Use log map':'Use linear map');build();paint()};
  $('fluxHelp').onclick=()=>{
   stop();
   const [l,r]=sim.flux[idx];
@@ -207,7 +207,7 @@ function movies(){
  }
  $('zoomX').onclick=()=>setRange(range===12?80:12);
  $('capView').onclick=()=>setRange(range===280?80:280);
- $('logY').onclick=()=>{log=!log;set('logY',log?'Linear density':'Log density');paint()};
+ $('logY').onclick=()=>{log=!log;set('logY',log?'Use linear trace':'Use log trace');paint()};
  for(const id of ['complexMode','densityMode'])$(id).onclick=()=>{real=id==='complexMode';pressed($('complexMode'),real);pressed($('densityMode'),!real);$('logY').hidden=real;paint()};
  pressed($('densityMode'),true);pressed($('complexMode'),false);
  $('expand').onclick=()=>{wrap.classList.toggle('wide');iconButton('expand',wrap.classList.contains('wide')?'small':'full',wrap.classList.contains('wide')?'Exit expanded movie':'Expand movie')};
@@ -219,6 +219,13 @@ function movies(){
   const a=document.createElement('a');a.href=pg.toDataURL();a.download='BeamLab-frame-'+idx+'.png';a.click()
  };
  new ResizeObserver(paint).observe(canvas);
- return {load(data,s){sim=data;shot=s;idx=0;set('atSurface','±'+sim.detector.toFixed(1)+' a.u.');build();start()},stop,paint};
+ return {load(data,s){
+  sim=data;shot=s;idx=0;
+  // Fixed linear scale through the whole movie. Keep trace and map independent.
+  let peak=0;
+  for(const a of sim.frames)for(let j=0;j<a.length;j+=2)peak=Math.max(peak,a[j]**2+a[j+1]**2);
+  traceMax=Math.max(.8,Math.ceil(peak*5)/5);
+  set('atSurface','±'+sim.detector.toFixed(1)+' a.u.');build();start()
+ },stop,paint};
 }
 
