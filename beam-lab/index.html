@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#070b12"><title>Beam Lab · Electron-beam ionization</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%235ee1ff' d='M23 1L4 24h13l-2 15 21-25H23Z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<header><div class="wrap head">
+  <div class="brand"><svg viewBox="0 0 52 40" fill="none" stroke="currentColor" stroke-width="2.6"><g transform="rotate(-22 26 20)"><ellipse cx="31" cy="20" rx="9" ry="17"/><ellipse cx="38" cy="20" rx="9" ry="17" opacity=".5"/><path d="M3 20h42M10 14h16M10 26h16" stroke-linecap="round"/></g></svg>BEAM<span>LAB</span></div>
+  <h1>Electron-beam ionization</h1>
+  <nav><a class="paper" href="https://arxiv.org/abs/2612.25693" target="_blank" rel="noopener" data-ic="paper">Read the paper</a><button id="historyBtn" data-ic="clock">Shot log <span id="count">0</span></button><button id="methods" data-ic="book">Model notes</button><button class="square" id="audio" data-ic="mute" aria-label="Turn sound on" title="Turn sound on"></button><button class="square" id="full" data-ic="full" aria-label="Toggle fullscreen" title="Fullscreen"></button></nav>
+</div></header>
+<main class="wrap" id="lab">
+<section id="setup" class="layout">
+ <div class="view">
+  <div class="scene" id="scene">
+   <canvas id="space" tabindex="0" aria-label="3D beamline. Drag to orbit the bunch, scroll to zoom. Use arrow keys or plus and minus."></canvas>
+   <div class="upper"><div class="status"><i></i><span id="stage">Beam ready</span></div><div id="camera" class="seg"><button id="follow" data-ic="cam">Follow</button><button id="chase" data-ic="target">On axis</button></div></div>
+   <div class="lower" id="normal"><div class="density"><small>Peak density</small><b id="density"></b><div id="spectrum"><i></i></div></div>
+    <div class="sceneTools"><span data-ic="drag" id="orbitHint">Drag to orbit</span><button class="square" id="homeCam" data-ic="home" aria-label="Reset camera" title="Reset camera"></button><button class="square" id="freeze" data-ic="pause" aria-label="Pause scene" title="Pause scene"></button></div>
+   </div>
+   <div class="lower" id="flying" hidden><div><small>Gas target</small><h2>Helium · 1D model</h2></div><button id="skip">Skip flight</button></div>
+   <div id="distance" hidden></div>
+  </div>
+  <div id="readouts"></div>
+ </div>
+ <aside class="panel" id="controls">
+  <div class="line"><h2 data-ic="sliders">Beam setup</h2><button class="link" id="reset" data-ic="reset" title="Restore the selected profile">Reset</button></div>
+  <div id="profiles" role="group" aria-label="Beam profile">
+   <button data-case="1"><span class="glyph"></span>Pedestal</button><button data-case="2"><span class="glyph"></span>Mixed</button><button data-case="3"><span class="glyph"></span>Spike</button>
+  </div>
+  <div class="seg modes"><button id="beamMode">Bunch charge</button><button id="fieldMode">Peak field</button></div>
+  <div class="control" id="charge"><div class="line"><label for="Q">Charge</label><div class="box"><input type="number" id="Q" min="0.001" max="5000" step="any"><span>pC</span></div></div><input type="range" id="Qrange" min="0" max="2000" step="1" aria-label="Charge on a logarithmic scale"></div>
+  <div class="control" id="fieldControls" hidden><div class="line"><label for="E">Local peak field</label><div class="box"><input type="number" id="E" step="any"><span>a.u.</span></div></div><input type="range" id="Erange" step=".001" aria-label="Peak field in atomic units"></div>
+  <div class="control"><div class="line"><label id="widthLabel" for="width">Duration (FWHM)</label><output id="duration" for="width"></output></div><input type="range" id="width" min="0" step="1"><div id="ticks"></div></div>
+  <div class="control"><div class="line"><label for="S">Beam size σ<sub>r</sub></label><div class="box"><input type="number" id="S" min="1" max="100" step="any"><span>μm</span></div></div><input type="range" id="Srange" min="1" max="100" step=".01" aria-label="Beam size in micrometres"></div>
+  <div class="control"><div class="line"><label for="Urange">Target offset</label><button class="link" id="peak" title="Maximize the radial field">Max field</button><output for="Urange" id="offset"></output></div><input type="range" id="Urange" min="0" max="6" step=".001"></div>
+  <div id="hint"></div>
+  <button class="primary" id="launch" data-ic="launch">Launch beam <kbd>Space</kbd></button>
+ </aside>
+ <section class="panel plots">
+  <div class="figure"><div class="line"><h2>Electric field</h2><div class="seg mini"><button id="time">Time</button><button id="radial">Radius</button></div></div>
+   <div class="plot" id="fieldPlot" tabindex="0" aria-label="Electric field profile"></div><div class="foot" id="fieldNote"></div></div>
+  <div class="figure"><div class="line"><h2>Field in space and time</h2><div class="legend"><span>0</span><i></i><span id="fieldMax"></span></div></div>
+   <div class="heat"><canvas id="map" aria-label="Field magnitude by radius and time. Drag across the map to change the target radius."></canvas></div><div class="foot" id="probe"></div></div>
+ </section>
+</section>
+<section id="results" hidden>
+ <div class="resultTitle line"><h2 id="shotTitle"></h2><div class="actions"><button class="secondary" id="back" data-ic="sliders">Beam settings</button><button class="primary" id="again" data-ic="reset">Repeat shot</button></div></div>
+ <div class="layout">
+  <div class="panel viewer">
+    <div class="line"><h2>Wavefunction</h2><div class="seg mini"><button id="densityMode">|ψ|²</button><button id="complexMode">Re / Im</button></div><button id="expand" data-ic="full" class="square" title="Expand movie" aria-label="Expand movie"></button></div>
+    <div id="waveWrap"><canvas id="wave" aria-label="Evolving one-dimensional wavefunction with position-time map below. Drag to seek in time."></canvas></div>
+    <div class="transport"><button class="square" data-ic="reset" id="rewind" title="Replay movie" aria-label="Replay movie"></button><button class="square" id="play" data-ic="pause" aria-label="Play or pause movie"></button><input type="range" min="0" step="1" id="seek" aria-label="Movie frame"><strong id="stamp"></strong><button id="speed">1×</button></div>
+    <div class="line foot"><button id="zoomX" class="link">View ±12 a.u.</button><button id="logY" class="link">Linear density</button><button id="atPeak" class="link">Peak field</button><button id="saveFrame" data-ic="download" class="link">Frame</button></div>
+  </div>
+  <aside class="panel outcome">
+   <div class="line"><h2>Ionization probability</h2><button id="export" class="link" data-ic="download">CSV</button></div>
+   <div id="yield"></div><div id="origin"></div>
+   <div class="line"><h2>Final populations</h2><button id="allStates" class="link">29 states</button></div>
+   <div id="bars"></div>
+   <div id="summary"></div>
+   <div class="line"><button class="link" id="compare" data-ic="clock">Compare shots</button><button class="link" id="fresh">Start over</button></div>
+  </aside>
+  <div class="panel plots">
+   <div class="figure"><div class="line"><h2>Ionization scan</h2><div class="seg mini"><button id="log">Log</button><button id="linear">Linear</button></div></div><div id="ionPlot" class="plot interactive" tabindex="0" role="slider" aria-label="Scan intensity"></div><div class="foot" id="ionNote"></div><div id="comparison"></div></div>
+   <div class="figure"><div class="line"><h2>Effective order <i>k</i><sub>eff</sub></h2><button id="slopeHelp" class="link">How to read</button></div><div id="orderPlot" class="plot interactive" tabindex="0" role="slider" aria-label="Scan effective order"></div><div class="foot" id="orderNote"></div></div>
+  </div>
+ </div>
+</section>
+<div class="learn"><div><strong>Want to know more?</strong><p>Strong Matter–Matter Interaction Driven by Attosecond Relativistic Electron Beams</p></div><a class="paper" href="https://arxiv.org/abs/2612.25693" target="_blank" rel="noopener" data-ic="paper">Read on arXiv</a></div><footer><span>F. Vismarra et al. · Helium-calibrated 1D TDSE</span><a href="https://github.com/fedefirefox/science-games/tree/main/beam-lab" rel="noopener" target="_blank">Source on GitHub</a></footer>
+</main>
+<dialog id="dialog"><div class="line"><h2 id="dialogTitle"></h2><button class="square close" aria-label="Close dialog">×</button></div><div id="content"></div></dialog>
+<noscript>Enable JavaScript to run Beam Lab.</noscript>
+<script src="data.js"></script><script src="physics.js"></script><script src="charts.js"></script><script src="solver.js"></script><script src="beam.js"></script><script src="movie.js"></script><script src="app.js"></script><script src="notes.js"></script>
+</body></html>
